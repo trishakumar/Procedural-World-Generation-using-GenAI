@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procedural World Generation with GenAI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #444;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #fdbb2d;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #ccc;
+        }
+        
+        .genre-selection, .size-selection {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .genre-btn, .size-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 30px;
+            background: linear-gradient(145deg, #2a2d3e, #1e222d);
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .genre-btn.active, .size-btn.active {
+            background: linear-gradient(145deg, #fdbb2d, #b21f1f);
+            transform: translateY(2px);
+        }
+        
+        .genre-btn:hover, .size-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.4);
+        }
+        
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        
+        .map-section {
+            grid-column: 1 / -1;
+            background: rgba(40, 40, 60, 0.7);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            color: #fdbb2d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .generate-btn {
+            padding: 10px 20px;
+            background: linear-gradient(145deg, #b21f1f, #1a2a6c);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 3px 3px 6px rgba(0, 0, 0, 0.3);
+        }
+        
+        .generate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.4);
+        }
+        
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            gap: 4px;
+            margin-top: 15px;
+        }
+        
+        .map-cell {
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: inset 2px 2px 4px rgba(255, 255, 255, 0.2),
+                        inset -2px -2px 4px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        
+        .map-cell:hover {
+            transform: scale(1.1);
+            z-index: 2;
+        }
+        
+        .quest-section, .asset-section {
+            background: rgba(40, 40, 60, 0.7);
+            border-radius: 10px;
+            padding: 20px;
+        }
+        
+        .quest-details, .asset-details {
+            background: rgba(30, 30, 50, 0.8);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .quest-item, .asset-property {
+            margin: 10px 0;
+            padding: 8px;
+            background: rgba(50, 50, 70, 0.6);
+            border-radius: 8px;
+        }
+        
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+        
+        /* Fantasy colors */
+        .fantasy-grass { background: linear-gradient(145deg, #2e8b57, #3cb371); }
+        .fantasy-water { background: linear-gradient(145deg, #1e90ff, #4169e1); }
+        .fantasy-mountain { background: linear-gradient(145deg, #a9a9a9, #808080); }
+        .fantasy-forest { background: linear-gradient(145deg, #2d6a4f, #1b4332); }
+        .fantasy-town { background: linear-gradient(145deg, #d4af37, #b8860b); }
+        .fantasy-dungeon { background: linear-gradient(145deg, #800020, #600018); }
+        
+        /* Sci-Fi colors */
+        .sci-fi-plains { background: linear-gradient(145deg, #708090, #2f4f4f); }
+        .sci-fi-water { background: linear-gradient(145deg, #4682b4, #5f9ea0); }
+        .sci-fi-mountains { background: linear-gradient(145deg, #556b2f, #6b8e23); }
+        .sci-fi-base { background: linear-gradient(145deg, #483d8b, #6a5acd); }
+        .sci-fi-city { background: linear-gradient(145deg, #696969, #808080); }
+        .sci-fi-crater { background: linear-gradient(145deg, #d2691e, #cd853f); }
+        
+        /* Post-Apocalyptic colors */
+        .pa-wasteland { background: linear-gradient(145deg, #bc8f8f, #f4a460); }
+        .pa-toxic { background: linear-gradient(145deg, #7cfc00, #adff2f); }
+        .pa-ruins { background: linear-gradient(145deg, #a9a9a9, #d3d3d3); }
+        .pa-shelter { background: linear-gradient(145deg, #8b4513, #a0522d); }
+        .pa-radzone { background: linear-gradient(145deg, #daa520, #ffd700); }
+        .pa-oasis { background: linear-gradient(145deg, #20b2aa, #48d1cc); }
+        
+        /* Cyberpunk colors */
+        .cp-streets { background: linear-gradient(145deg, #4b0082, #8a2be2); }
+        .cp-water { background: linear-gradient(145deg, #00bfff, #1e90ff); }
+        .cp-commercial { background: linear-gradient(145deg, #ff1493, #ff69b4); }
+        .cp-industrial { background: linear-gradient(145deg, #2f4f4f, #696969); }
+        .cp-residential { background: linear-gradient(145deg, #9370db, #663399); }
+        .cp-hq { background: linear-gradient(145deg, #ff4500, #ff8c00); }
+        
+        /* Size-specific styles */
+        .small-map .map-cell {
+            width: 25px;
+            height: 25px;
+            font-size: 0.8rem;
+        }
+        
+        .medium-map .map-cell {
+            width: 30px;
+            height: 30px;
+        }
+        
+        .large-map .map-cell {
+            width: 35px;
+            height: 35px;
+            font-size: 1.1rem;
+        }
+        
+        /* Tooltip styling */
+        .cell-tooltip {
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .map-cell:hover .cell-tooltip {
+            opacity: 1;
+        }
+        
+        /* Info panel styling */
+        .cell-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(30, 30, 50, 0.8);
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .cell-info.visible {
+            display: block;
+        }
+        
+        .info-title {
+            color: #fdbb2d;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+        }
+        
+        .info-property {
+            margin: 8px 0;
+            padding: 5px;
+            background: rgba(50, 50, 70, 0.6);
+            border-radius: 5px;
+        }
+        
+        /* Quest styling */
+        .quest-title {
+            color: #fdbb2d;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+        }
+        
+        .quest-icon {
+            font-size: 1.8rem;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        
+        .reward-item {
+            color: #ffd700;
+            font-weight: bold;
+        }
+        
+        /* Multi-step quest styling */
+        .quest-steps {
+            margin: 15px 0;
+            padding-left: 20px;
+        }
+        
+        .quest-step {
+            margin: 8px 0;
+            padding: 8px;
+            background: rgba(60, 60, 80, 0.6);
+            border-radius: 5px;
+            position: relative;
+            padding-left: 30px;
+        }
+        
+        .step-number {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #fdbb2d;
+            color: #1a2a6c;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+        
+        .quest-difficulty {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+            background: #b21f1f;
+            color: white;
+        }
+        
+        .difficulty-easy {
+            background: #2e8b57;
+        }
+        
+        .difficulty-medium {
+            background: #d4af37;
+        }
+        
+        .difficulty-hard {
+            background: #b21f1f;
+        }
+        
+        .difficulty-very-hard {
+            background: #800020;
+        }
+        
+        /* Asset customization styling */
+        .customization-panel {
+            background: rgba(40, 40, 60, 0.8);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .customization-title {
+            color: #fdbb2d;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+        
+        .customization-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .option-group {
+            margin-bottom: 15px;
+        }
+        
+        .option-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #ccc;
+        }
+        
+        .option-select, .option-slider {
+            width: 100%;
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #555;
+            background: rgba(30, 30, 40, 0.8);
+            color: white;
+        }
+        
+        .option-slider {
+            -webkit-appearance: none;
+            height: 8px;
+            background: #555;
+            outline: none;
+            border: none;
+            border-radius: 4px;
+        }
+        
+        .option-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fdbb2d;
+            cursor: pointer;
+        }
+        
+        .option-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fdbb2d;
+            cursor: pointer;
+        }
+        
+        .slider-value {
+            text-align: center;
+            font-size: 0.9rem;
+            margin-top: 5px;
+            color: #fdbb2d;
+        }
+        
+        .apply-customization {
+            padding: 8px 16px;
+            background: linear-gradient(145deg, #1a2a6c, #b21f1f);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            display: block;
+            width: 100%;
+        }
+        
+        .apply-customization:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        /* Rarity colors */
+        .rarity-common { color: #ffffff; }
+        .rarity-uncommon { color: #1eff00; }
+        .rarity-rare { color: #0070ff; }
+        .rarity-epic { color: #a335ee; }
+        .rarity-legendary { color: #ff8000; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Procedural World Generation with GenAI</h1>
+            <p class="subtitle">Generate game maps, quests, and assets procedurally using generative AI</p>
+            
+            <div class="genre-selection">
+                <button class="genre-btn active" data-genre="fantasy">Fantasy</button>
+                <button class="genre-btn" data-genre="sci-fi">Sci-Fi</button>
+                <button class="genre-btn" data-genre="post-apocalyptic">Post-Apocalyptic</button>
+                <button class="genre-btn" data-genre="cyberpunk">Cyberpunk</button>
+            </div>
+            
+            <div class="size-selection">
+                <button class="size-btn active" data-size="medium">Small</button>
+                <button class="size-btn" data-size="medium">Medium</button>
+                <button class="size-btn" data-size="large">Large</button>
+            </div>
+        </header>
+        
+        <div class="content">
+            <div class="map-section">
+                <div class="section-title">
+                    <h2>Generate Map</h2>
+                    <button class="generate-btn" id="generate-map">GENERATE MAP</button>
+                </div>
+                <p>Create a procedurally generated game map with varied terrain</p>
+                
+                <div class="map-grid medium-map" id="map-container">
+                    <!-- Map cells will be generated by JavaScript -->
+                </div>
+                
+                <div class="cell-info" id="cell-info">
+                    <!-- Cell information will be displayed here -->
+                </div>
+                
+                <div class="legend" id="map-legend">
+                    <!-- Legend will be generated by JavaScript -->
+                </div>
+            </div>
+            
+            <div class="quest-section">
+                <div class="section-title">
+                    <h2>Generate Quest</h2>
+                    <button class="generate-btn" id="generate-quest">GENERATE QUEST</button>
+                </div>
+                <p>Create an engaging quest with objectives and rewards</p>
+                
+                <div class="quest-details" id="quest-container">
+                    <!-- Quest content will be generated by JavaScript -->
+                </div>
+            </div>
+            
+            <div class="asset-section">
+                <div class="section-title">
+                    <h2>Generate Asset</h2>
+                    <button class="generate-btn" id="generate-asset">GENERATE ASSET</button>
+                </div>
+                <p>Generate game assets like weapons, items, and artifacts</p>
+                
+                <div class="customization-panel">
+                    <div class="customization-title">Customization Options</div>
+                    <div class="customization-options">
+                        <div class="option-group">
+                            <label class="option-label">Asset Type:</label>
+                            <select class="option-select" id="asset-type">
+                                <option value="weapon">Weapon</option>
+                                <option value="armor">Armor</option>
+                                <option value="artifact">Artifact</option>
+                                <option value="consumable">Consumable</option>
+                            </select>
+                        </div>
+                        <div class="option-group">
+                            <label class="option-label">Material:</label>
+                            <select class="option-select" id="asset-material">
+                                <option value="iron">Iron</option>
+                                <option value="steel">Steel</option>
+                                <option value="mythril">Mythril</option>
+                                <option value="obsidian">Obsidian</option>
+                                <option value="crystal">Crystal</option>
+                            </select>
+                        </div>
+                        <div class="option-group">
+                            <label class="option-label">Enhancement:</label>
+                            <select class="option-select" id="asset-enhancement">
+                                <option value="none">None</option>
+                                <option value="fire">Fire Damage</option>
+                                <option value="ice">Ice Resistance</option>
+                                <option value="poison">Poison Immunity</option>
+                                <option value="lightning">Lightning Damage</option>
+                                <option value="healing">Healing Properties</option>
+                            </select>
+                        </div>
+                        <div class="option-group">
+                            <label class="option-label">Rarity:</label>
+                            <select class="option-select" id="asset-rarity">
+                                <option value="common">Common</option>
+                                <option value="uncommon">Uncommon</option>
+                                <option value="rare">Rare</option>
+                                <option value="epic">Epic</option>
+                                <option value="legendary">Legendary</option>
+                            </select>
+                        </div>
+                        <div class="option-group">
+                            <label class="option-label">Power Level:</label>
+                            <input type="range" min="1" max="10" value="5" class="option-slider" id="asset-power">
+                            <div class="slider-value" id="power-value">5</div>
+                        </div>
+                        <div class="option-group">
+                            <label class="option-label">Value Modifier:</label>
+                            <input type="range" min="1" max="10" value="5" class="option-slider" id="asset-value">
+                            <div class="slider-value" id="value-value">5</div>
+                        </div>
+                    </div>
+                    <button class="apply-customization" id="apply-customization">Apply Customization</button>
+                </div>
+                
+                <div class="asset-details" id="asset-container">
+                    <!-- Asset content will be generated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const genreButtons = document.querySelectorAll('.genre-btn');
+            const sizeButtons = document.querySelectorAll('.size-btn');
+            const generateMapBtn = document.getElementById('generate-map');
+            const generateQuestBtn = document.getElementById('generate-quest');
+            const generateAssetBtn = document.getElementById('generate-asset');
+            const applyCustomizationBtn = document.getElementById('apply-customization');
+            const mapContainer = document.getElementById('map-container');
+            const mapLegend = document.getElementById('map-legend');
+            const questContainer = document.getElementById('quest-container');
+            const assetContainer = document.getElementById('asset-container');
+            const cellInfo = document.getElementById('cell-info');
+            
+            const assetPowerSlider = document.getElementById('asset-power');
+            const assetValueSlider = document.getElementById('asset-value');
+            const powerValueDisplay = document.getElementById('power-value');
+            const valueValueDisplay = document.getElementById('value-value');
+            
+            let currentGenre = 'fantasy';
+            let currentSize = 'medium';
+            
+            // Update slider value displays
+            assetPowerSlider.addEventListener('input', function() {
+                powerValueDisplay.textContent = this.value;
+            });
+            
+            assetValueSlider.addEventListener('input', function() {
+                valueValueDisplay.textContent = this.value;
+            });
+            
+            // Genre selection
+            genreButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    genreButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    currentGenre = this.getAttribute('data-genre');
+                    generateMap();
+                    generateQuest();
+                    updateAssetOptions();
+                });
+            });
+            
+            // Size selection
+            sizeButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    sizeButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    currentSize = this.getAttribute('data-size');
+                    
+                    // Update map container class for size
+                    mapContainer.className = 'map-grid';
+                    mapContainer.classList.add(currentSize + '-map');
+                    
+                    generateMap();
+                });
+            });
+            
+            // Generate map button
+            generateMapBtn.addEventListener('click', generateMap);
+            
+            // Generate quest button
+            generateQuestBtn.addEventListener('click', generateQuest);
+            
+            // Generate asset button
+            generateAssetBtn.addEventListener('click', generateAsset);
+            
+            // Apply customization button
+            applyCustomizationBtn.addEventListener('click', generateAsset);
+            
+            // Initial generation
+            generateMap();
+            generateQuest();
+            updateAssetOptions();
+            generateAsset();
+            
+            function generateMap() {
+                // Clear previous map and legend
+                mapContainer.innerHTML = '';
+                mapLegend.innerHTML = '';
+                cellInfo.classList.remove('visible');
+                
+                // Define map elements based on genre
+                const mapElements = {
+                    'fantasy': [
+                        { 
+                            symbol: 'G', 
+                            class: 'fantasy-grass', 
+                            name: 'Grass', 
+                            resources: ['Herbs', 'Small Game'],
+                            difficulty: 'Easy',
+                            description: 'Open grassy plains with scattered vegetation.'
+                        },
+                        { 
+                            symbol: 'W', 
+                            class: 'fantasy-water', 
+                            name: 'Water', 
+                            resources: ['Fish', 'Pearls'],
+                            difficulty: 'Medium',
+                            description: 'Clear water source, may contain hidden dangers.'
+                        },
+                        { 
+                            symbol: 'M', 
+                            class: 'fantasy-mountain', 
+                            name: 'Mountain', 
+                            resources: ['Iron Ore', 'Gems'],
+                            difficulty: 'Hard',
+                            description: 'Steep rocky terrain with valuable mineral deposits.'
+                        },
+                        { 
+                            symbol: 'F', 
+                            class: 'fantasy-forest', 
+                            name: 'Forest', 
+                            resources: ['Wood', 'Medicinal Plants'],
+                            difficulty: 'Medium',
+                            description: 'Dense woodland with various flora and fauna.'
+                        },
+                        { 
+                            symbol: 'T', 
+                            class: 'fantasy-town', 
+                            name: 'Town', 
+                            resources: ['Supplies', 'Information'],
+                            difficulty: 'Safe',
+                            description: 'Friendly settlement with merchants and quest givers.'
+                        },
+                        { 
+                            symbol: 'D', 
+                            class: 'fantasy-dungeon', 
+                            name: 'Dungeon', 
+                            resources: ['Ancient Artifacts', 'Treasure'],
+                            difficulty: 'Very Hard',
+                            description: 'Dangerous underground complex filled with monsters and treasure.'
+                        }
+                    ],
+                    'sci-fi': [
+                        { 
+                            symbol: 'P', 
+                            class: 'sci-fi-plains', 
+                            name: 'Plains', 
+                            resources: ['Carbon', 'Silicon'],
+                            difficulty: 'Easy',
+                            description: 'Flat terrain suitable for resource gathering.'
+                        },
+                        { 
+                            symbol: 'W', 
+                            class: 'sci-fi-water', 
+                            name: 'Water', 
+                            resources: ['Hydrogen', 'Microorganisms'],
+                            difficulty: 'Medium',
+                            description: 'Liquid resource essential for survival.'
+                        },
+                        { 
+                            symbol: 'M', 
+                            class: 'sci-fi-mountains', 
+                            name: 'Mountains', 
+                            resources: ['Titanium', 'Uranium'],
+                            difficulty: 'Hard',
+                            description: 'Mineral-rich mountainous region.'
+                        },
+                        { 
+                            symbol: 'B', 
+                            class: 'sci-fi-base', 
+                            name: 'Base', 
+                            resources: ['Equipment', 'Data'],
+                            difficulty: 'Safe',
+                            description: 'Friendly outpost with trading and mission services.'
+                        },
+                        { 
+                            symbol: 'C', 
+                            class: 'sci-fi-city', 
+                            name: 'City', 
+                            resources: ['Advanced Tech', 'Crew Members'],
+                            difficulty: 'Medium',
+                            description: 'Urban center with various services and opportunities.'
+                        },
+                        { 
+                            symbol: 'R', 
+                            class: 'sci-fi-crater', 
+                            name: 'Crater', 
+                            resources: ['Meteorite Fragments', 'Exotic Materials'],
+                            difficulty: 'Very Hard',
+                            description: 'Impact site with rare resources and potential dangers.'
+                        }
+                    ],
+                    'post-apocalyptic': [
+                        { 
+                            symbol: 'W', 
+                            class: 'pa-wasteland', 
+                            name: 'Wasteland', 
+                            resources: ['Scrap Metal', 'Filter Materials'],
+                            difficulty: 'Medium',
+                            description: 'Barren landscape with scattered resources.'
+                        },
+                        { 
+                            symbol: 'T', 
+                            class: 'pa-toxic', 
+                            name: 'Toxic', 
+                            resources: ['Chemicals', 'Mutated Samples'],
+                            difficulty: 'Dangerous',
+                            description: 'Contaminated area requiring protective gear.'
+                        },
+                        { 
+                            symbol: 'R', 
+                            class: 'pa-ruins', 
+                            name: 'Ruins', 
+                            resources: ['Salvage', 'Pre-War Tech'],
+                            difficulty: 'Hard',
+                            description: 'Destroyed structures that may contain valuable artifacts.'
+                        },
+                        { 
+                            symbol: 'S', 
+                            class: 'pa-shelter', 
+                            name: 'Shelter', 
+                            resources: ['Supplies', 'Safe Rest'],
+                            difficulty: 'Safe',
+                            description: 'Secure location for recovery and trading.'
+                        },
+                        { 
+                            symbol: 'Z', 
+                            class: 'pa-radzone', 
+                            name: 'Rad Zone', 
+                            resources: ['Nuclear Material', 'Advanced Components'],
+                            difficulty: 'Very Dangerous',
+                            description: 'Highly radioactive area with valuable but dangerous resources.'
+                        },
+                        { 
+                            symbol: 'O', 
+                            class: 'pa-oasis', 
+                            name: 'Oasis', 
+                            resources: ['Clean Water', 'Medicinal Plants'],
+                            difficulty: 'Medium',
+                            description: 'Rare safe haven with essential resources.'
+                        }
+                    ],
+                    'cyberpunk': [
+                        { 
+                            symbol: 'S', 
+                            class: 'cp-streets', 
+                            name: 'Streets', 
+                            resources: ['Credits', 'Information'],
+                            difficulty: 'Medium',
+                            description: 'Busy urban pathways with various opportunities.'
+                        },
+                        { 
+                            symbol: 'W', 
+                            class: 'cp-water', 
+                            name: 'Water', 
+                            resources: ['Filtered H2O', 'Bio-components'],
+                            difficulty: 'Easy',
+                            description: 'Controlled water distribution points.'
+                        },
+                        { 
+                            symbol: 'C', 
+                            class: 'cp-commercial', 
+                            name: 'Commercial', 
+                            resources: ['Tech Upgrades', 'Currency'],
+                            difficulty: 'Safe',
+                            description: 'Shopping and entertainment district.'
+                        },
+                        { 
+                            symbol: 'I', 
+                            class: 'cp-industrial', 
+                            name: 'Industrial', 
+                            resources: ['Raw Materials', 'Components'],
+                            difficulty: 'Dangerous',
+                            description: 'Manufacturing zone with valuable resources.'
+                        },
+                        { 
+                            symbol: 'R', 
+                            class: 'cp-residential', 
+                            name: 'Residential', 
+                            resources: ['Information', 'Contacts'],
+                            difficulty: 'Medium',
+                            description: 'Housing areas with potential allies or targets.'
+                        },
+                        { 
+                            symbol: 'H', 
+                            class: 'cp-hq', 
+                            name: 'Corp HQ', 
+                            resources: ['Corporate Secrets', 'Advanced Tech'],
+                            difficulty: 'Very Dangerous',
+                            description: 'Heavily guarded corporate headquarters with high-value targets.'
+                        }
+                    ]
+                };
+                
+                const elements = mapElements[currentGenre];
+                
+                // Generate random map
+                const cellCount = currentSize === 'small' ? 100 : currentSize === 'medium' ? 225 : 400;
+                const columns = currentSize === 'small' ? 10 : currentSize === 'medium' ? 15 : 20;
+                
+                mapContainer.style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
+                
+                for (let i = 0; i < cellCount; i++) {
+                    const cell = document.createElement('div');
+                    const randomElement = elements[Math.floor(Math.random() * elements.length)];
+                    
+                    cell.className = 'map-cell ' + randomElement.class;
+                    cell.textContent = randomElement.symbol;
+                    cell.setAttribute('data-type', randomElement.name);
+                    cell.setAttribute('data-resources', randomElement.resources.join(', '));
+                    cell.setAttribute('data-difficulty', randomElement.difficulty);
+                    cell.setAttribute('data-description', randomElement.description);
+                    
+                    // Add tooltip
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'cell-tooltip';
+                    tooltip.textContent = randomElement.name;
+                    cell.appendChild(tooltip);
+                    
+                    // Add click event to show detailed info
+                    cell.addEventListener('click', function() {
+                        showCellInfo(this);
+                    });
+                    
+                    mapContainer.appendChild(cell);
+                }
+                
+                // Generate legend
+                elements.forEach(element => {
+                    const legendItem = document.createElement('div');
+                    legendItem.className = 'legend-item';
+                    
+                    const colorBox = document.createElement('div');
+                    colorBox.className = 'legend-color ' + element.class;
+                    
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = element.name;
+                    
+                    legendItem.appendChild(colorBox);
+                    legendItem.appendChild(nameSpan);
+                    mapLegend.appendChild(legendItem);
+                });
+            }
+            
+            function showCellInfo(cell) {
+                const type = cell.getAttribute('data-type');
+                const resources = cell.getAttribute('data-resources');
+                const difficulty = cell.getAttribute('data-difficulty');
+                const description = cell.getAttribute('data-description');
+                
+                cellInfo.innerHTML = `
+                    <div class="info-title">${type}</div>
+                    <div class="info-property"><strong>Resources:</strong> ${resources}</div>
+                    <div class="info-property"><strong>Difficulty:</strong> ${difficulty}</div>
+                    <div class="info-property"><strong>Description:</strong> ${description}</div>
+                `;
+                
+                cellInfo.classList.add('visible');
+            }
+            
+            function generateQuest() {
+                // Clear previous quest
+                questContainer.innerHTML = '';
+                
+                // Define quest templates for each genre
+                const questTemplates = {
+                    'fantasy': {
+                        icon: '⚔️',
+                        types: [
+                            'Dragon Slayer Quest',
+                            'Ancient Artifact Recovery',
+                            'Royal Rescue Mission',
+                            'Dark Cult Investigation',
+                            'Magical Beast Hunt'
+                        ],
+                        steps: [
+                            'Gather information from the local tavern',
+                            'Obtain a special weapon or tool from the blacksmith',
+                            'Travel to the forbidden location',
+                            'Solve the ancient puzzle or riddle',
+                            'Defeat the boss monster or enemy leader',
+                            'Retrieve the valuable treasure or artifact',
+                            'Return to the quest giver for reward'
+                        ],
+                        locations: [
+                            'Dragon Mountain',
+                            'Enchanted Forest',
+                            'Abandoned Castle',
+                            'Ancient Ruins',
+                            'Dark Dungeon'
+                        ],
+                        rewards: [
+                            'Gold coins',
+                            'Magic weapon',
+                            'Rare artifact',
+                            'Special ability',
+                            'Fame and reputation'
+                        ],
+                        difficulties: ['Easy', 'Medium', 'Hard', 'Very Hard']
+                    },
+                    'sci-fi': {
+                        icon: '🚀',
+                        types: [
+                            'Alien Artifact Recovery',
+                            'Colony Rescue Operation',
+                            'Data Heist Mission',
+                            'Rogue AI Neutralization',
+                            'Planetary Exploration'
+                        ],
+                        steps: [
+                            'Scan the area for anomalies',
+                            'Hack into the security system',
+                            'Retrieve the important data or object',
+                            'Fight off security drones or enemies',
+                            'Escape the facility or planet',
+                            'Deliver the payload to the contact',
+                            'Receive payment and upgrades'
+                        ],
+                        locations: [
+                            'Research Facility',
+                            'Space Station',
+                            'Alien Planet',
+                            'Derelict Ship',
+                            'Corporate Headquarters'
+                        ],
+                        rewards: [
+                            'Credits',
+                            'Advanced weapon',
+                            'Cybernetics upgrade',
+                            'Ship modifications',
+                            'Security clearance'
+                        ],
+                        difficulties: ['Easy', 'Medium', 'Hard', 'Very Hard']
+                    },
+                    'post-apocalyptic': {
+                        icon: '☢️',
+                        types: [
+                            'Water Purification Mission',
+                            'Supply Run',
+                            'Shelter Defense',
+                            'Mutant Cleanup',
+                            'Pre-War Tech Recovery'
+                        ],
+                        steps: [
+                            'Scavenge for necessary components',
+                            'Fight off raiders or mutants',
+                            'Repair the broken equipment',
+                            'Protect the settlement from threats',
+                            'Retrieve the valuable item or information',
+                            'Return to base safely',
+                            'Distribute rewards to community'
+                        ],
+                        locations: [
+                            'Abandoned Factory',
+                            'Radioactive Wasteland',
+                            'Ruined City',
+                            'Underground Bunker',
+                            'Military Outpost'
+                        ],
+                        rewards: [
+                            'Clean water',
+                            'Food supplies',
+                            'Weapons and ammo',
+                            'Protective gear',
+                            'Community reputation'
+                        ],
+                        difficulties: ['Easy', 'Medium', 'Hard', 'Very Hard']
+                    },
+                    'cyberpunk': {
+                        icon: '🔌',
+                        types: [
+                            'Data Heist Operation',
+                            'Corporate Espionage',
+                            'Gang Territory Takeover',
+                            'AI Consciousness Retrieval',
+                            'Cybernetic Enhancement Theft'
+                        ],
+                        steps: [
+                            'Infiltrate the secure facility',
+                            'Bypass the ICE security system',
+                            'Download the confidential data',
+                            'Fight off corporate security',
+                            'Escape through the back alleys',
+                            'Deliver the data to the fixer',
+                            'Get paid and lay low'
+                        ],
+                        locations: [
+                            'Corporate Tower',
+                            'Night Club',
+                            'Industrial Complex',
+                            'Underground Data Haven',
+                            'Rooftop Gardens'
+                        ],
+                        rewards: [
+                            'Eddies',
+                            'Cyberware',
+                            'Corporate secrets',
+                            'Street cred',
+                            'Black market access'
+                        ],
+                        difficulties: ['Easy', 'Medium', 'Hard', 'Very Hard']
+                    }
+                };
+                
+                const template = questTemplates[currentGenre];
+                
+                // Randomly select quest elements
+                const questType = template.types[Math.floor(Math.random() * template.types.length)];
+                const location = template.locations[Math.floor(Math.random() * template.locations.length)];
+                const difficulty = template.difficulties[Math.floor(Math.random() * template.difficulties.length)];
+                
+                // Select 3-5 random steps
+                const stepCount = Math.floor(Math.random() * 3) + 3;
+                const selectedSteps = [];
+                const usedIndices = new Set();
+                
+                while (selectedSteps.length < stepCount) {
+                    const randomIndex = Math.floor(Math.random() * template.steps.length);
+                    if (!usedIndices.has(randomIndex)) {
+                        selectedSteps.push(template.steps[randomIndex]);
+                        usedIndices.add(randomIndex);
+                    }
+                }
+                
+                // Select 2-3 random rewards
+                const rewardCount = Math.floor(Math.random() * 2) + 2;
+                const selectedRewards = [];
+                const usedRewardIndices = new Set();
+                
+                while (selectedRewards.length < rewardCount) {
+                    const randomIndex = Math.floor(Math.random() * template.rewards.length);
+                    if (!usedRewardIndices.has(randomIndex)) {
+                        selectedRewards.push(template.rewards[randomIndex]);
+                        usedRewardIndices.add(randomIndex);
+                    }
+                }
+                
+                // Create quest HTML
+                const questTitle = document.createElement('h3');
+                questTitle.className = 'quest-title';
+                questTitle.innerHTML = `<span class="quest-icon">${template.icon}</span>${questType}`;
+                
+                const questLocation = document.createElement('div');
+                questLocation.className = 'quest-item';
+                questLocation.innerHTML = `<strong>Location:</strong> ${location}`;
+                
+                const questDifficulty = document.createElement('div');
+                questDifficulty.className = 'quest-item';
+                questDifficulty.innerHTML = `<strong>Difficulty:</strong> <span class="quest-difficulty difficulty-${difficulty.toLowerCase().replace(' ', '-')}">${difficulty}</span>`;
+                
+                const questSteps = document.createElement('div');
+                questSteps.className = 'quest-item';
+                questSteps.innerHTML = '<strong>Steps:</strong>';
+                
+                const stepsList = document.createElement('div');
+                stepsList.className = 'quest-steps';
+                
+                selectedSteps.forEach((step, index) => {
+                    const stepElement = document.createElement('div');
+                    stepElement.className = 'quest-step';
+                    stepElement.innerHTML = `
+                        <span class="step-number">${index + 1}</span>
+                        ${step}
+                    `;
+                    stepsList.appendChild(stepElement);
+                });
+                
+                questSteps.appendChild(stepsList);
+                
+                const questRewards = document.createElement('div');
+                questRewards.className = 'quest-item';
+                questRewards.innerHTML = `<strong>Rewards:</strong> <span class="reward-item">${selectedRewards.join('</span>, <span class="reward-item">')}</span>`;
+                
+                // Append all quest elements
+                questContainer.appendChild(questTitle);
+                questContainer.appendChild(questLocation);
+                questContainer.appendChild(questDifficulty);
+                questContainer.appendChild(questSteps);
+                questContainer.appendChild(questRewards);
+            }
+            
+            function updateAssetOptions() {
+                // Update material options based on genre
+                const materialSelect = document.getElementById('asset-material');
+                materialSelect.innerHTML = '';
+                
+                const materials = {
+                    'fantasy': ['Iron', 'Steel', 'Mythril', 'Obsidian', 'Crystal', 'Silver', 'Gold'],
+                    'sci-fi': ['Titanium', 'Carbon Fiber', 'Plasteel', 'Neutronium', 'Nanoweave', 'Ceramic', 'Polymer'],
+                    'post-apocalyptic': ['Scrap Metal', 'Salvaged Parts', 'Reinforced Plastics', 'Car Parts', 'Concrete', 'Reclaimed Wood', 'Bone'],
+                    'cyberpunk': ['Carbon Nanotube', 'Memory Alloy', 'Bio-plastic', 'Chrome', 'Neural Interface', 'Optical Fiber', 'Smart Material']
+                };
+                
+                materials[currentGenre].forEach(material => {
+                    const option = document.createElement('option');
+                    option.value = material.toLowerCase();
+                    option.textContent = material;
+                    materialSelect.appendChild(option);
+                });
+                
+                // Update enhancement options based on genre
+                const enhancementSelect = document.getElementById('asset-enhancement');
+                enhancementSelect.innerHTML = '';
+                
+                const enhancements = {
+                    'fantasy': [
+                        {value: 'none', name: 'None'},
+                        {value: 'fire', name: 'Fire Damage'},
+                        {value: 'ice', name: 'Ice Resistance'},
+                        {value: 'poison', name: 'Poison Immunity'},
+                        {value: 'lightning', name: 'Lightning Damage'},
+                        {value: 'healing', name: 'Healing Properties'},
+                        {value: 'shadow', name: 'Shadow Blend'},
+                        {value: 'holy', name: 'Holy Blessing'}
+                    ],
+                    'sci-fi': [
+                        {value: 'none', name: 'None'},
+                        {value: 'plasma', name: 'Plasma Charge'},
+                        {value: 'energy', name: 'Energy Shield'},
+                        {value: 'nanites', name: 'Nanite Repair'},
+                        {value: 'cloaking', name: 'Cloaking Field'},
+                        {value: 'overload', name: 'Overload Circuit'},
+                        {value: 'quantum', name: 'Quantum Entanglement'},
+                        {value: 'ai', name: 'AI Assistant'}
+                    ],
+                    'post-apocalyptic': [
+                        {value: 'none', name: 'None'},
+                        {value: 'radiation', name: 'Radiation Shielding'},
+                        {value: 'toxic', name: 'Toxic Coating'},
+                        {value: 'reinforced', name: 'Reinforced Structure'},
+                        {value: 'scavenger', name: 'Scavenger Efficiency'},
+                        {value: 'mutated', name: 'Mutated Enhancement'},
+                        {value: 'purification', name: 'Purification System'},
+                        {value: 'salvage', name: 'Salvage Boost'}
+                    ],
+                    'cyberpunk': [
+                        {value: 'none', name: 'None'},
+                        {value: 'cyber', name: 'Cyberware Integration'},
+                        {value: 'hack', name: 'Hacking Module'},
+                        {value: 'optics', name: 'Enhanced Optics'},
+                        {value: 'reflex', name: 'Reflex Boost'},
+                        {value: 'stealth', name: 'Stealth System'},
+                        {value: 'interface', name: 'Neural Interface'},
+                        {value: 'overdrive', name: 'Overdrive Mode'}
+                    ]
+                };
+                
+                enhancements[currentGenre].forEach(enhancement => {
+                    const option = document.createElement('option');
+                    option.value = enhancement.value;
+                    option.textContent = enhancement.name;
+                    enhancementSelect.appendChild(option);
+                });
+            }
+            
+            function generateAsset() {
+                // Get customization options
+                const assetType = document.getElementById('asset-type').value;
+                const material = document.getElementById('asset-material').value;
+                const enhancement = document.getElementById('asset-enhancement').value;
+                const rarity = document.getElementById('asset-rarity').value;
+                const powerLevel = parseInt(document.getElementById('asset-power').value);
+                const valueModifier = parseInt(document.getElementById('asset-value').value);
+                
+                // Generate asset based on options
+                const assetTemplates = {
+                    'fantasy': {
+                        'weapon': ['Sword', 'Axe', 'Bow', 'Mace', 'Dagger', 'Staff', 'Hammer', 'Spear'],
+                        'armor': ['Plate', 'Chainmail', 'Leather', 'Robe', 'Shield', 'Helm', 'Gauntlets', 'Boots'],
+                        'artifact': ['Amulet', 'Ring', 'Tome', 'Orb', 'Crystal', 'Idol', 'Relic', 'Totem'],
+                        'consumable': ['Potion', 'Elixir', 'Scroll', 'Herb', 'Rune', 'Dust', 'Incense', 'Oil']
+                    },
+                    'sci-fi': {
+                        'weapon': ['Blaster', 'Rifle', 'Pistol', 'Cannon', 'Launcher', 'Beam', 'Vibroblade', 'Grenade'],
+                        'armor': ['Body Suit', 'Combat Armor', 'Shield Generator', 'Helmet', 'Gauntlets', 'Boots', 'Exoskeleton', 'Cloaking Device'],
+                        'artifact': ['Data Crystal', 'Alien Device', 'AI Core', 'Energy Source', 'Hologram Projector', 'Phase Shifter', 'Teleporter', 'Scanner'],
+                        'consumable': ['Stim Pack', 'Med Gel', 'Energy Cell', 'Repair Kit', 'Nanite Swarm', 'Data Chip', 'Radiation Pill', 'Translation Module']
+                    },
+                    'post-apocalyptic': {
+                        'weapon': ['Pipe Rifle', 'Crossbow', 'Shovel', 'Molotov', 'Spear', 'Sawed-off', 'Spiked Bat', 'Slingshot'],
+                        'armor': ['Leather Jacket', 'Gas Mask', 'Riot Gear', 'Improvised Shield', 'Tire Shoulders', 'Welding Goggles', 'Padded Vest', 'Knee Pads'],
+                        'artifact': ['Pre-war Photo', 'Music Player', 'Intact Book', 'Clean Water Filter', 'Working Radio', 'Solar Charger', 'Seed Pack', 'Map'],
+                        'consumable': ['Clean Water', 'Canned Food', 'Medkit', 'Alcohol', 'Cigarettes', 'Batteries', 'Radaway', 'Stimpak']
+                    },
+                    'cyberpunk': {
+                        'weapon': ['Smart Pistol', 'Monowhip', 'Railgun', 'Cyberblade', 'EMP Launcher', 'Sonic Rifle', 'Nanite Swarm', 'Laser Cutter'],
+                        'armor': ['Trench Coat', 'Subdermal Armor', 'Optical Camo', 'Interface Jack', 'Reinforced Bones', 'Reflex Boosters', 'Data Shield', 'Voice Modulator'],
+                        'artifact': ['Neural Chip', 'Data Shard', 'AI Core', 'Hacking Deck', 'Bio-monitor', 'Memory Implant', 'Energy Core', 'Simulation Module'],
+                        'consumable': ['Stim', 'Neuropozyne', 'Bio-booster', 'Memory Edit', 'Interface Cleaner', 'Focus Enhancer', 'Adrenaline Shot', 'Data Spike']
+                    }
+                };
+                
+                const prefixes = {
+                    'common': ['Basic', 'Standard', 'Simple', 'Ordinary', 'Regular'],
+                    'uncommon': ['Improved', 'Enhanced', 'Quality', 'Reliable', 'Sturdy'],
+                    'rare': ['Superior', 'Advanced', 'Exceptional', 'Premium', 'Excellent'],
+                    'epic': ['Epic', 'Masterwork', 'Exquisite', 'Magnificent', 'Supreme'],
+                    'legendary': ['Legendary', 'Mythic', 'Divine', 'Ultimate', 'Perfect']
+                };
+                
+                const suffixes = {
+                    'fantasy': ['of Power', 'of Wisdom', 'of the Ancients', 'of Justice', 'of Protection', 'of Swiftness', 'of Destruction', 'of Healing'],
+                    'sci-fi': ['of Efficiency', 'of Precision', 'of Innovation', 'of Technology', 'of the Future', 'of Accuracy', 'of Progress', 'of Science'],
+                    'post-apocalyptic': ['of Survival', 'of Scavenging', 'of the Wastes', 'of Endurance', 'of Resilience', 'of Adaptation', 'of Perseverance', 'of Hope'],
+                    'cyberpunk': ['of Control', 'of Data', 'of the Net', 'of Interface', 'of Augmentation', 'of Encryption', 'of Connection', 'of Innovation']
+                };
+                
+                // Generate asset name
+                const template = assetTemplates[currentGenre];
+                const typeItems = template[assetType];
+                const baseName = typeItems[Math.floor(Math.random() * typeItems.length)];
+                
+                const rarityPrefixes = prefixes[rarity];
+                const prefix = rarityPrefixes[Math.floor(Math.random() * rarityPrefixes.length)];
+                
+                const genreSuffixes = suffixes[currentGenre];
+                const suffix = genreSuffixes[Math.floor(Math.random() * genreSuffixes.length)];
+                
+                const assetName = `${prefix} ${material.charAt(0).toUpperCase() + material.slice(1)} ${baseName} ${suffix}`;
+                
+                // Calculate values based on customization
+                const baseValue = 100 * valueModifier;
+                const value = Math.round(baseValue * (1 + powerLevel/10));
+                
+                // Generate bonuses based on enhancement and power level
+                let bonus = '';
+                if (enhancement !== 'none') {
+                    const bonusAmount = powerLevel * 2;
+                    const bonusTypes = {
+                        'fire': `+${bonusAmount} Fire Damage`,
+                        'ice': `+${bonusAmount} Ice Resistance`,
+                        'poison': `Poison Immunity`,
+                        'lightning': `+${bonusAmount} Lightning Damage`,
+                        'healing': `+${bonusAmount} Healing`,
+                        'shadow': `+${bonusAmount} Stealth`,
+                        'holy': `+${bonusAmount} Divine Power`,
+                        'plasma': `+${bonusAmount} Plasma Damage`,
+                        'energy': `+${bonusAmount} Energy Shield`,
+                        'nanites': `Auto-Repair ${bonusAmount}HP/sec`,
+                        'cloaking': `${bonusAmount}% Cloaking`,
+                        'overload': `+${bonusAmount}% Damage`,
+                        'quantum': `Quantum Entanglement`,
+                        'ai': `AI Assistant`,
+                        'radiation': `+${bonusAmount} Radiation Resistance`,
+                        'toxic': `Toxic Coating`,
+                        'reinforced': `+${bonusAmount} Armor`,
+                        'scavenger': `+${bonusAmount}% Scavenging`,
+                        'mutated': `Mutated Enhancement`,
+                        'purification': `Purification System`,
+                        'salvage': `+${bonusAmount}% Salvage`,
+                        'cyber': `Cyberware Integration`,
+                        'hack': `+${bonusAmount} Hacking`,
+                        'optics': `Enhanced Optics`,
+                        'reflex': `+${bonusAmount} Reflexes`,
+                        'stealth': `+${bonusAmount} Stealth`,
+                        'interface': `Neural Interface`,
+                        'overdrive': `Overdrive Mode`
+                    };
+                    
+                    bonus = bonusTypes[enhancement] || `+${bonusAmount} Bonus`;
+                } else {
+                    const bonusAmount = powerLevel;
+                    const statBonuses = ['Strength', 'Dexterity', 'Intelligence', 'Constitution', 'Wisdom', 'Charisma'];
+                    const selectedBonus = statBonuses[Math.floor(Math.random() * statBonuses.length)];
+                    bonus = `+${bonusAmount} ${selectedBonus}`;
+                }
+                
+                // Currency based on genre
+                const currencies = {
+                    'fantasy': 'gold',
+                    'sci-fi': 'credits',
+                    'post-apocalyptic': 'caps',
+                    'cyberpunk': 'eddies'
+                };
+                
+                const currency = currencies[currentGenre];
+                
+                // Update asset display
+                assetContainer.innerHTML = `
+                    <h3 class="rarity-${rarity}">${assetName}</h3>
+                    <div class="asset-property">
+                        <strong>Type:</strong> ${assetType.charAt(0).toUpperCase() + assetType.slice(1)}
+                    </div>
+                    <div class="asset-property">
+                        <strong>Material:</strong> ${material.charAt(0).toUpperCase() + material.slice(1)}
+                    </div>
+                    <div class="asset-property">
+                        <strong>Value:</strong> ${value} ${currency}
+                    </div>
+                    <div class="asset-property">
+                        <strong>Bonus:</strong> ${bonus}
+                    </div>
+                    <div class="asset-property">
+                        <strong>Rarity:</strong> <span class="rarity-${rarity}">${rarity}</span>
+                    </div>
+                    ${enhancement !== 'none' ? `<div class="asset-property">
+                        <strong>Enhancement:</strong> ${document.getElementById('asset-enhancement').selectedOptions[0].text}
+                    </div>` : ''}
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
